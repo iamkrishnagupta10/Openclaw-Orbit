@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenClaw Orbit</title>
+  </head>
+  <body style="background: transparent !important; margin: 0;">
+    <div id="root">
+      <div
+        style="
+          min-height: 100vh;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 24px;
+          background: transparent;
+          color: #f4f0e8;
+          font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+        "
+      >
+        <div
+          style="
+            max-width: 640px;
+            width: 100%;
+            border-radius: 22px;
+            border: 1px solid rgba(217, 119, 87, 0.28);
+            background: rgba(29, 28, 26, 0.96);
+            box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+            padding: 28px;
+          "
+        >
+          <div
+            style="
+              font-size: 12px;
+              font-weight: 700;
+              letter-spacing: 0.12em;
+              text-transform: uppercase;
+              color: #d97757;
+            "
+          >
+            OpenClaw Orbit
+          </div>
+          <h1 style="margin: 10px 0 0; font-size: 30px; line-height: 1.1;">
+            Starting Orbit…
+          </h1>
+          <p style="margin: 14px 0 0; font-size: 15px; line-height: 1.65; color: rgba(244, 239, 232, 0.82);">
+            If this screen stays here for more than a few seconds, Orbit hit a startup problem. Relaunch the app once.
+            If it still happens, send the latest log from <code style="color: #f3b39b;">~/.clui-debug.log</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
