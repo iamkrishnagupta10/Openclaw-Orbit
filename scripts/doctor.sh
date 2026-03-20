@@ -1,7 +1,7 @@
 #!/bin/bash
-# Clui CC environment doctor — read-only diagnostics, no installs.
+# OpenClaw Orbit environment doctor — read-only diagnostics, no installs.
 
-echo "Clui CC Environment Check"
+echo "OpenClaw Orbit Environment Check"
 echo "========================="
 echo
 
@@ -34,7 +34,7 @@ if [ "$(uname)" = "Darwin" ]; then
     check "macOS" "0" "$ver — requires 13+"
   fi
 else
-  check "macOS" "0" "not macOS ($(uname)) — Clui CC requires macOS"
+  check "macOS" "0" "not macOS ($(uname)) — OpenClaw Orbit requires macOS"
 fi
 
 # Node
@@ -112,12 +112,12 @@ else
   check "C++ headers" "0" "skipped (no clang++)"
 fi
 
-# Claude CLI
-if command -v claude &>/dev/null; then
-  cver=$(claude --version 2>/dev/null || echo "unknown")
-  check "Claude CLI" "1" "$cver"
+# OpenClaw CLI
+if command -v openclaw &>/dev/null; then
+  cver=$(openclaw --version 2>/dev/null || echo "unknown")
+  check "OpenClaw CLI" "1" "$cver"
 else
-  check "Claude CLI" "0" "not found — npm install -g @anthropic-ai/claude-code"
+  check "OpenClaw CLI" "0" "not found — brew install openclaw"
 fi
 
 echo

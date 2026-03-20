@@ -1,8 +1,8 @@
-# CLUI Architecture
+# OpenClaw Orbit Architecture
 
 ## Overview
 
-CLUI is an Electron desktop application that provides a graphical interface for Claude Code CLI. It spawns `claude -p` subprocesses, parses their NDJSON output, and presents conversations in a floating overlay window.
+OpenClaw Orbit is an Electron desktop application that provides a graphical interface for the OpenClaw Gateway and CLI. It connects via WebSocket to the OpenClaw Gateway, with a CLI fallback for offline use. It presents conversations in a floating overlay window.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -16,7 +16,7 @@ CLUI is an Electron desktop application that provides a graphical interface for 
 │                         │                                    │
 │                    sessionStore (Zustand)                     │
 │                         │                                    │
-│              window.clui (preload bridge)                     │
+│              window.openclawUI (preload bridge)              │
 ├──────────────────────────────────────────────────────────────┤
 │                     Preload Script                            │
 │  Typed IPC bridge — contextBridge.exposeInMainWorld          │
@@ -28,97 +28,75 @@ CLUI is an Electron desktop application that provides a graphical interface for 
 │  │  Tab registry, session lifecycle, queue management    │    │
 │  │                                                       │    │
 │  │  ┌─────────────┐  ┌──────────────────┐               │    │
-│  │  │ RunManager   │  │ EventNormalizer  │               │    │
-│  │  │ Spawns       │  │ Raw stream-json  │               │    │
-│  │  │ claude -p    │──│ → canonical      │               │    │
-│  │  │ per prompt   │  │   events         │               │    │
+│  │  │ Gateway      │  │ CLI Adapter      │               │    │
+│  │  │ Adapter      │  │ (fallback when   │               │    │
+│  │  │ (WebSocket)  │──│  gateway offline)│               │    │
 │  │  └─────────────┘  └──────────────────┘               │    │
 │  └──────────────────────────────────────────────────────┘    │
 │                                                              │
 │  ┌────────────────────┐  ┌────────────────────────────┐      │
-│  │ PermissionServer   │  │ Marketplace Catalog        │      │
-│  │ HTTP hooks on      │  │ GitHub raw fetch + cache   │      │
-│  │ 127.0.0.1:19836    │  │ TTL: 5 minutes             │      │
+│  │ Device Identity    │  │ Marketplace Catalog        │      │
+│  │ ed25519 auth       │  │ Gateway + CLI dual-source  │      │
 │  └────────────────────┘  └────────────────────────────┘      │
 └──────────────────────────────────────────────────────────────┘
          │                              │
-    claude -p (NDJSON)          raw.githubusercontent.com
-    (local subprocess)          (optional, cached)
+    WebSocket (ws://127.0.0.1:18789)    OpenClaw CLI
+    (OpenClaw Gateway)                  (fallback)
 ```
 
 ## Main Process (`src/main/`)
 
-### ControlPlane (`claude/control-plane.ts`)
+### ControlPlane (`openclaw/control-plane.ts`)
 
 Single authority for all tab and session lifecycle. Manages:
 
 - **Tab registry** — maps tabId → session metadata, status, process PID.
 - **State machine** — each tab transitions through: `connecting → idle → running → completed → failed → dead`.
-- **Request routing** — maps requestIds to active RunManager instances.
+- **Request routing** — maps requestIds to active chat sessions.
 - **Queue + backpressure** — max 32 pending requests, prompts queue behind running tasks.
-- **Health reconciliation** — responds to renderer polls with tab status + process liveness.
-- **Session ID tracking** — maps Claude session IDs to tabs for permission routing.
+- **Health reconciliation** — responds to renderer polls with tab status + connection liveness.
+- **Session ID tracking** — maps OpenClaw session IDs to tabs for event routing.
 
-### RunManager (`claude/run-manager.ts`)
+### GatewayAdapter (`openclaw/gateway-adapter.ts`)
 
-Spawns one `claude -p --output-format stream-json` process per prompt. Responsibilities:
+Manages WebSocket connection to the OpenClaw Gateway (`ws://127.0.0.1:18789`):
 
-- Constructs CLI arguments (`--resume`, `--permission-mode`, `--settings`, `--add-dir`, etc.)
-- Reads NDJSON from stdout line-by-line via `StreamParser`.
-- Passes raw events to `EventNormalizer` for canonicalization.
-- Maintains stderr ring buffer (100 lines) for error diagnostics.
-- Cleans up process on cancel, tab close, or unexpected exit.
-- Removes `CLAUDECODE` from spawned environment to prevent credential leakage.
+- Authenticates using ed25519 device signatures via `DeviceIdentity`.
+- Sends chat prompts via `chat.send` RPC.
+- Receives streaming chat events and normalizes them into `NormalizedEvent` types.
+- Handles reconnection with exponential backoff.
+- Supports skill/plugin management RPCs (`skills.status`, `skills.install`, etc.).
 
-### EventNormalizer (`claude/event-normalizer.ts`)
+### CLI Adapter (`openclaw/cli-adapter.ts`)
 
-Maps raw Claude Code stream-json events to canonical `NormalizedEvent` types:
+Fallback when Gateway is offline. Spawns `openclaw` CLI processes for prompt execution. Parses NDJSON output from CLI into the same `NormalizedEvent` types.
 
-| Raw Event | Normalized Event |
-|-----------|-----------------|
-| `system` (subtype: init) | `session_init` |
-| `stream_event` (content_block_delta, text_delta) | `text_chunk` |
-| `stream_event` (content_block_start, tool_use) | `tool_call` |
-| `stream_event` (content_block_delta, input_json_delta) | `tool_call_update` |
-| `stream_event` (content_block_stop) | `tool_call_complete` |
-| `assistant` | `task_update` |
-| `result` | `task_complete` |
-| `rate_limit_event` | `rate_limit` |
+### Device Identity (`openclaw/device-identity.ts`)
 
-### PermissionServer (`hooks/permission-server.ts`)
-
-HTTP server that intercepts Claude Code tool calls via PreToolUse hooks:
-
-1. ControlPlane starts PermissionServer on `127.0.0.1:19836`.
-2. `generateSettingsFile()` creates a temp JSON file with hook config pointing at the server.
-3. RunManager passes `--settings <path>` to each `claude -p` spawn.
-4. When Claude wants to use a tool, the CLI POSTs to the hook URL.
-5. PermissionServer emits a `permission-request` event to ControlPlane.
-6. ControlPlane routes it to the correct tab via `_findTabBySessionId()`.
-7. Renderer shows a `PermissionCard` with Allow/Deny buttons.
-8. User decision flows back: IPC → ControlPlane → PermissionServer → HTTP response.
-9. Claude Code proceeds or skips the tool based on the response.
-
-Security: per-launch app secret, per-run tokens, sensitive field masking, 5-minute auto-deny timeout.
+Manages ed25519 keypair for Gateway authentication:
+- Generates and persists device keypair to `~/Library/Application Support/openclaw-orbit/openclaw-device-identity.json`.
+- Signs authentication challenges for WebSocket handshake.
 
 ### Marketplace Catalog (`marketplace/catalog.ts`)
 
-Fetches plugin metadata from three Anthropic GitHub repos:
-- `anthropics/skills` (Agent Skills)
-- `anthropics/knowledge-work-plugins` (Knowledge Work)
-- `anthropics/financial-services-plugins` (Financial Services)
+Fetches skill and plugin metadata from dual sources:
+- **Gateway RPC** `skills.status` (primary, when connected).
+- **OpenClaw CLI** `openclaw skills list --json` + `openclaw plugins list --json` (fallback).
 
-Uses Electron's `net.request()` with a 5-minute TTL cache. Individual fetch failures are isolated — one broken repo doesn't block others.
+Supports dependency installation (`brew install` / `npm install -g`), plugin enable/disable via CLI, and semantic tag categorization.
 
-### Skill Installer (`skills/installer.ts`)
+### Guided Setup (`openclaw/guided-setup.ts`)
 
-Auto-installs bundled skills on startup (currently: `skill-creator`). Uses pinned commit SHAs for deterministic downloads. Atomic install: validates in temp dir before swapping into `~/.claude/skills/`. Respects user-managed skills (skips if no `.clui-version` marker).
+Wizard flow for first-time users:
+- Persona selection (coder, student, researcher, operator, founder).
+- AI provider connection (API key configuration).
+- OpenClaw CLI installation if missing.
 
 ## Preload (`src/preload/`)
 
-The preload script uses `contextBridge.exposeInMainWorld` to expose a typed `window.clui` API. This is the only communication surface between renderer and main process.
+The preload script uses `contextBridge.exposeInMainWorld` to expose a typed `window.openclawUI` API. This is the only communication surface between renderer and main process.
 
-All methods map to `ipcRenderer.invoke()` (request-response) or `ipcRenderer.send()` (fire-and-forget). The full API surface is defined in `CluiAPI` interface.
+All methods map to `ipcRenderer.invoke()` (request-response) or `ipcRenderer.send()` (fire-and-forget). The full API surface is defined in the `OpenClawUIAPI` interface.
 
 ## Renderer (`src/renderer/`)
 
@@ -132,7 +110,7 @@ Single Zustand store (`stores/sessionStore.ts`) holds all application state:
 
 ### Theme System (`theme.ts`)
 
-Dual color palette (dark + light) defined as JS objects. `useColors()` hook returns the active palette reactively. All tokens are synced to CSS custom properties via `syncTokensToCss()` so CSS files can reference `var(--clui-*)`.
+Dual color palette (dark + light) defined as JS objects. `useColors()` hook returns the active palette reactively. All tokens are synced to CSS custom properties via `syncTokensToCss()`.
 
 Theme mode state machine: `system | light | dark` with separate `_systemIsDark` tracking for OS value.
 
@@ -141,7 +119,7 @@ Theme mode state machine: `system | light | dark` with separate `_systemIsDark` 
 - **TabStrip** — tab bar with new tab, history picker, settings popover.
 - **ConversationView** — scrollable message timeline with markdown rendering (react-markdown + remark-gfm), tool call cards, permission cards.
 - **InputBar** — prompt input with attachment chips, voice recording, slash command menu, model picker.
-- **MarketplacePanel** — plugin browser with search, semantic tag filters, install confirmation.
+- **MarketplacePanel** — skills & plugins browser with search, semantic tag filters, dependency installation, plugin enable/disable.
 
 ### Performance Patterns
 
@@ -152,21 +130,20 @@ Theme mode state machine: `system | light | dark` with separate `_systemIsDark` 
 
 ## IPC Channel Map
 
-All channels are defined in `src/shared/types.ts` under the `IPC` const. Events flow through a single `clui:normalized-event` channel for all Claude Code stream events, with separate channels for tab status changes and enriched errors.
+All channels are defined in `src/shared/types.ts` under the `IPC` const. Events flow through a single `openclaw-ui:normalized-event` channel for all chat stream events, with separate channels for tab status changes and enriched errors.
 
 ## Data Flow: Prompt → Response
 
 ```
 User types prompt
-    → InputBar calls window.clui.prompt(tabId, requestId, options)
-    → ipcRenderer.invoke('clui:prompt', ...)
-    → Main: ControlPlane.prompt()
-    → RunManager spawns: claude -p --output-format stream-json --resume <sid>
-    → Claude CLI writes NDJSON to stdout
-    → StreamParser emits lines
-    → EventNormalizer maps to NormalizedEvent
-    → ControlPlane updates tab state + broadcasts via IPC
-    → Renderer: useClaudeEvents hook receives events
+    → InputBar calls window.openclawUI.prompt(tabId, requestId, options)
+    → ipcRenderer.invoke('openclaw-ui:prompt', ...)
+    → Main: ControlPlane.submitPrompt()
+    → GatewayAdapter.sendChat() [WebSocket RPC: chat.send]
+    → Gateway broadcasts chat events
+    → ControlPlane.handleChatEvent() → NormalizedEvent
+    → IPC broadcast to renderer
+    → Renderer: useOpenClawEvents hook receives events
     → sessionStore.handleNormalizedEvent() updates messages
     → React re-renders ConversationView
 ```

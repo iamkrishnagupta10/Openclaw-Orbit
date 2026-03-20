@@ -240,8 +240,6 @@ brew install <binary-name>
 **Created by [Krishna Gupta](mailto:krishna@themisty.com)**
 [Misty Interactive Studios Inc](https://themisty.com)
 
-Based on the Clui CC architecture by Lucas Couto.
-
 ## License
 
 [MIT](LICENSE)

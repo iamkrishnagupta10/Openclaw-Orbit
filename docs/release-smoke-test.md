@@ -5,8 +5,8 @@
 ### Fresh Clone Bootstrap
 
 ```bash
-git clone https://github.com/lcoutodemos/clui-cc.git
-cd clui-cc
+git clone https://github.com/iamkrishnagupta10/Openclaw-Orbit.git
+cd Openclaw-Orbit
 npm run doctor     # verify environment — all checks should pass
 npm install        # installs deps + runs postinstall (electron-builder install-app-deps + icon patch)
 npm run build      # production build — must exit 0 with no errors
@@ -19,7 +19,7 @@ npm run build      # production build — must exit 0 with no errors
 - clang++ available with working C++ headers
 - `node --version` returns 18+
 - `python3` available with `distutils` importable
-- `claude --version` returns 2.1+
+- `openclaw --version` returns a valid version
 
 **Expected output:**
 - `dist/main/index.js` — ~117 KB
@@ -29,8 +29,8 @@ npm run build      # production build — must exit 0 with no errors
 ### TypeScript
 
 - `npm run build` — passes (uses esbuild, tolerant of some strict-mode warnings)
-- `npx tsc --noEmit` — has pre-existing warnings (68 as of v0.1.0, non-blocking)
-  - These are narrowing/equality warnings from Zustand selector patterns and a legacy PTY file
+- `npx tsc --noEmit` — has pre-existing warnings (non-blocking)
+  - These are narrowing/equality warnings from Zustand selector patterns
   - Does NOT affect runtime behavior — electron-vite builds successfully
 
 ## Runtime Smoke Test Checklist
@@ -39,7 +39,7 @@ npm run build      # production build — must exit 0 with no errors
 - [ ] macOS 13+
 - [ ] Xcode Command Line Tools installed (`xcode-select -p` returns a path)
 - [ ] Node.js 18+
-- [ ] `claude` CLI installed and authenticated (`claude --version` returns 2.1+)
+- [ ] OpenClaw CLI installed (`openclaw --version`)
 
 ### Startup
 - [ ] `npm run dev` or `./start.command` launches the app
@@ -63,7 +63,7 @@ npm run build      # production build — must exit 0 with no errors
 - [ ] Cost/tokens shown in status bar
 
 ### Permission System
-- [ ] When Claude tries to use a tool, a permission card appears
+- [ ] When OpenClaw tries to use a tool, a permission card appears
 - [ ] "Allow" lets the tool run
 - [ ] "Deny" blocks the tool
 - [ ] Permission denial is reflected in task completion
@@ -81,12 +81,12 @@ npm run build      # production build — must exit 0 with no errors
 - [ ] Clicking a session loads its messages
 
 ### Marketplace
-- [ ] HeadCircuit (brain) button opens marketplace panel
-- [ ] Plugins load from GitHub (requires network)
+- [ ] Brain button opens Skills & Plugins panel
+- [ ] Skills and plugins load from gateway or CLI
 - [ ] Search filters by name/description/tags
-- [ ] Filter chips narrow results by semantic tag
-- [ ] "Installed" filter shows installed plugins
-- [ ] Install flow shows confirmation with exact CLI commands
+- [ ] Filter chips narrow results (All, Ready, Needs setup, Skills, Plugins)
+- [ ] "Install deps" installs missing dependencies
+- [ ] Enable/Disable works for plugins
 - [ ] Graceful error state when offline
 
 ### Voice Input (requires Whisper)
@@ -116,15 +116,15 @@ npm run build      # production build — must exit 0 with no errors
 ## Offline Behavior
 
 - [ ] App launches and is usable without network
-- [ ] Marketplace shows error state with "Retry" button
+- [ ] Skills panel shows error state with "Retry" button
 - [ ] Skill auto-install silently skips on failure
-- [ ] All prompt/response functionality works (uses local CLI)
+- [ ] All prompt/response functionality works (uses local CLI fallback)
 
 ## Last Verified
 
-- **Date:** 2026-03-12
+- **Date:** 2026-03-20
 - **Node:** v22.x
-- **Electron:** 33.x
-- **Claude CLI:** 2.1.71
+- **Electron:** 41.x
+- **OpenClaw CLI:** 2026.2.1
 - **macOS:** 15.x (Sequoia)
 - **Build result:** Pass (zero build errors)

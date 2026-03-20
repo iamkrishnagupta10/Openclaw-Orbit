@@ -102,16 +102,24 @@ EOF
 
 Then retry `npm install`.
 
-## App Launches but No Claude Response
+## App Launches but No AI Response
 
-Verify Claude CLI is installed and authenticated:
+Verify the OpenClaw Gateway is running:
 
 ```bash
-claude --version
+openclaw gateway status
 ```
 
+If offline, restart it:
+
 ```bash
-claude
+openclaw gateway restart
+```
+
+Or verify the OpenClaw CLI is installed:
+
+```bash
+openclaw --version
 ```
 
 ## `Alt+Space` Does Not Toggle
@@ -124,9 +132,16 @@ Fallback shortcut:
 
 - `Cmd+Shift+K`
 
-## Marketplace Shows "Failed to Load"
+## Skills Panel Shows "Failed to Load"
 
-Expected when offline. Marketplace needs internet access; core app features continue to work.
+Check that OpenClaw CLI is installed and accessible:
+
+```bash
+openclaw skills list
+openclaw plugins list
+```
+
+If the gateway is running, skills load from the gateway. Otherwise, the CLI fallback is used. If both fail, check your OpenClaw installation.
 
 ## Window Is Invisible / No UI
 
