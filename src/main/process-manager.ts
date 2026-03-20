@@ -5,6 +5,7 @@ import { appendFileSync } from 'fs'
 import { join } from 'path'
 import { StreamParser } from './stream-parser'
 import type { ClaudeEvent, RunOptions } from '../shared/types'
+import { getShellEnv } from './openclaw/shell-env'
 
 const LOG_FILE = join(homedir(), '.clui-debug.log')
 
@@ -26,7 +27,7 @@ export interface RunHandle {
 export class ProcessManager extends EventEmitter {
   private activeRuns = new Map<string, RunHandle>()
   private claudeBinary: string
-  private _loginShellPath: string = ''
+
 
   constructor() {
     super()
@@ -102,24 +103,11 @@ export class ProcessManager extends EventEmitter {
     log(`Starting run ${runId}: ${this.claudeBinary} ${args.join(' ')}`)
     log(`Prompt: ${options.prompt.substring(0, 200)}`)
 
-    // Build environment: merge login shell PATH with Electron's env
-    // Electron doesn't source ~/.zshrc so PATH is often incomplete
-    const env = { ...process.env }
+    // Build environment: use login shell PATH so Homebrew binaries are found
+    const env = getShellEnv()
     delete env.CLAUDECODE
 
-    // Get the full login shell PATH so npx, node, etc. are available for MCP servers
-    if (!this._loginShellPath) {
-      try {
-        this._loginShellPath = execSync('/bin/zsh -lc "echo $PATH"', { encoding: 'utf-8' }).trim()
-      } catch {
-        this._loginShellPath = ''
-      }
-    }
-    if (this._loginShellPath) {
-      env.PATH = this._loginShellPath
-    }
-
-    // Ensure our claude binary's directory is in PATH
+    // Ensure our binary's directory is in PATH
     const binDir = this.claudeBinary.substring(0, this.claudeBinary.lastIndexOf('/'))
     if (env.PATH && !env.PATH.includes(binDir)) {
       env.PATH = `${binDir}:${env.PATH}`

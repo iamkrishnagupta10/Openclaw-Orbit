@@ -18,6 +18,7 @@ import { join } from 'path'
 import { homedir } from 'os'
 import type { CatalogPlugin } from '../../shared/types'
 import { log as _log } from '../logger'
+import { getShellEnv } from '../openclaw/shell-env'
 
 function log(msg: string): void {
   _log('marketplace', msg)
@@ -65,19 +66,22 @@ interface CLIPlugin {
 }
 
 function findCliPath(): string {
-  // Common install locations
+  // Common install locations — try absolute paths first, fall back to PATH lookup
+  const { existsSync } = require('fs')
   const candidates = [
     '/opt/homebrew/bin/openclaw',
     '/usr/local/bin/openclaw',
     join(homedir(), '.local', 'bin', 'openclaw'),
-    'openclaw', // PATH fallback
   ]
-  return candidates[0] // Use first; execFile will resolve PATH for 'openclaw'
+  for (const c of candidates) {
+    try { if (existsSync(c)) return c } catch {}
+  }
+  return 'openclaw' // Let the shell env PATH resolve it
 }
 
 function execAsync(cmd: string, args: string[], timeout: number): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
-    execFile(cmd, args, { timeout, env: { ...process.env, PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH}` } }, (err, stdout, stderr) => {
+    execFile(cmd, args, { timeout, env: getShellEnv() }, (err, stdout, stderr) => {
       resolve({
         exitCode: err ? 1 : 0,
         stdout: stdout || '',

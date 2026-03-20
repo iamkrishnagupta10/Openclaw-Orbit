@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import type { UsageData } from '../../shared/types'
+import { getShellEnv } from './shell-env'
 
 export type CliSendResult = {
   text: string
@@ -54,7 +55,7 @@ export class CliAdapter {
 
     return await new Promise<CliSendResult>((resolve, reject) => {
       const child = spawn('openclaw', args, {
-        env: process.env,
+        env: getShellEnv(),
         stdio: 'pipe',
       })
       const startedAt = Date.now()

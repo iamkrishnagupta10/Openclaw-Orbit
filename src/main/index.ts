@@ -6,6 +6,7 @@ import { getOpenClawEnvironmentSnapshot } from './openclaw/environment'
 import { runGuidedSetup } from './openclaw/guided-setup'
 import { getConnectionSettings, getConnectionSettingsWithSecrets, saveConnectionSettings } from './openclaw/settings'
 import { log as _log, LOG_FILE, flushLogs } from './logger'
+import { getShellEnv } from './openclaw/shell-env'
 import { IPC } from '../shared/types'
 import type {
   GatewayConnectionSettings,
@@ -22,6 +23,11 @@ import type {
 
 // Allow GPU acceleration — the black window issue was caused by transparent+GPU
 // interaction, which is now fixed by using a proper background color.
+
+// Enrich process.env.PATH early — macOS .app bundles don't inherit the user's
+// login shell PATH, so Homebrew/nvm/etc. binaries would be missing.
+import { getLoginShellPath } from './openclaw/shell-env'
+process.env.PATH = getLoginShellPath()
 
 const DEBUG_MODE = process.env.CLUI_DEBUG === '1'
 const SPACES_DEBUG = DEBUG_MODE || process.env.CLUI_SPACES_DEBUG === '1'
@@ -102,7 +108,7 @@ async function runOpenClawCommand(args: string[]): Promise<OnboardingActionResul
   const binary = getOpenClawBinary()
 
   return await new Promise((resolve) => {
-    execFile(binary, args, { cwd: process.cwd(), timeout: 45000 }, async (error: Error | null, stdout: string, stderr: string) => {
+    execFile(binary, args, { cwd: process.cwd(), timeout: 45000, env: getShellEnv() }, async (error: Error | null, stdout: string, stderr: string) => {
       if (error) {
         resolve({
           ok: false,
@@ -414,7 +420,7 @@ ipcMain.handle(IPC.START, async () => {
 
   let version = 'unknown'
   try {
-    version = execSync('openclaw --version', { encoding: 'utf-8', timeout: 5000 }).trim()
+    version = execSync('openclaw --version', { encoding: 'utf-8', timeout: 5000, env: getShellEnv() }).trim()
   } catch {}
 
   const health = controlPlane.getHealth()
@@ -801,14 +807,14 @@ ipcMain.handle(IPC.TRANSCRIBE_AUDIO, async (_event, audioBase64: string) => {
       const langFlag = isEnglishOnly ? '-l en' : '-l auto'
       output = execSync(
         `"${whisperBin}" -m "${modelPath}" -f "${tmpWav}" --no-timestamps ${langFlag}`,
-        { encoding: 'utf-8', timeout: 30000 }
+        { encoding: 'utf-8', timeout: 30000, env: getShellEnv() }
       )
     } else {
       // Python whisper: auto-detect language unless English-only model
       const langFlag = isEnglishOnly ? '--language en' : ''
       output = execSync(
         `"${whisperBin}" "${tmpWav}" --model tiny ${langFlag} --output_format txt --output_dir "${tmpdir()}"`,
-        { encoding: 'utf-8', timeout: 30000 }
+        { encoding: 'utf-8', timeout: 30000, env: getShellEnv() }
       )
       // Python whisper writes .txt file
       const txtPath = tmpWav.replace('.wav', '.txt')

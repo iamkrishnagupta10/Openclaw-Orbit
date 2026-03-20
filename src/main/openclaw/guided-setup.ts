@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { getShellEnv } from './shell-env'
 import type {
   GatewayConnectionSettings,
   GuidedSetupEvent,
@@ -186,6 +187,7 @@ function execCommand(command: string, args: string[], timeoutMs: number): Promis
       timeout: timeoutMs,
       maxBuffer: 10 * 1024 * 1024,
       encoding: 'utf8',
+      env: getShellEnv(),
     }, (error, stdout, stderr) => {
       if (error) {
         resolve({

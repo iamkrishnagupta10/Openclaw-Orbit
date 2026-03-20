@@ -1,5 +1,6 @@
 import { execFile } from 'child_process'
 import type { RunOptions } from '../../shared/types'
+import { getShellEnv } from './shell-env'
 
 export interface CliFallbackResult {
   text: string
@@ -26,6 +27,7 @@ export function runOpenClawCliFallback(options: RunOptions): Promise<CliFallback
       encoding: 'utf8',
       maxBuffer: 8 * 1024 * 1024,
       timeout: 10 * 60 * 1000,
+      env: getShellEnv(),
     }, (err, stdout, stderr) => {
       if (err) {
         reject(new Error(stderr?.trim() || err.message))

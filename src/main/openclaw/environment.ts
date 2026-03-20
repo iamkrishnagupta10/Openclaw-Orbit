@@ -3,6 +3,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import type { OpenClawEnvironmentSnapshot } from '../../shared/types'
+import { getShellEnv } from './shell-env'
 
 function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value : null
@@ -14,6 +15,7 @@ function runCommand(command: string, args: string[]): string | null {
       encoding: 'utf8',
       timeout: 5000,
       stdio: ['ignore', 'pipe', 'ignore'],
+      env: getShellEnv(),
     }).trim() || null
   } catch {
     return null
