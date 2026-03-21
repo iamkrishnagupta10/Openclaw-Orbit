@@ -92,19 +92,22 @@ export class RunManager extends EventEmitter {
   private activeRuns = new Map<string, RunHandle>()
   /** Holds recently-finished runs so diagnostics survive past process exit */
   private _finishedRuns = new Map<string, RunHandle>()
-  private claudeBinary: string
+  private cliBinary: string
 
 
   constructor() {
     super()
-    this.claudeBinary = this._findClaudeBinary()
-    log(`Claude binary: ${this.claudeBinary}`)
+    this.cliBinary = this._findCliBinary()
+    log(`OpenClaw binary: ${this.cliBinary}`)
   }
 
-  private _findClaudeBinary(): string {
+  private _findCliBinary(): string {
     const candidates = [
-      '/usr/local/bin/claude',
+      '/opt/homebrew/bin/openclaw',
+      '/usr/local/bin/openclaw',
+      join(homedir(), '.npm-global/bin/openclaw'),
       '/opt/homebrew/bin/claude',
+      '/usr/local/bin/claude',
       join(homedir(), '.npm-global/bin/claude'),
     ]
 
@@ -116,21 +119,21 @@ export class RunManager extends EventEmitter {
     }
 
     try {
-      return execSync('/bin/zsh -lc "whence -p claude"', { encoding: 'utf-8' }).trim()
+      return execSync('/bin/zsh -lc "whence -p openclaw"', { encoding: 'utf-8' }).trim()
     } catch {}
 
     try {
-      return execSync('/bin/bash -lc "which claude"', { encoding: 'utf-8' }).trim()
+      return execSync('/bin/zsh -lc "whence -p claude"', { encoding: 'utf-8' }).trim()
     } catch {}
 
-    return 'claude'
+    return 'openclaw'
   }
 
   private _getEnv(): NodeJS.ProcessEnv {
     const env = getShellEnv()
     delete env.CLAUDECODE
 
-    const binDir = this.claudeBinary.substring(0, this.claudeBinary.lastIndexOf('/'))
+    const binDir = this.cliBinary.substring(0, this.cliBinary.lastIndexOf('/'))
     if (env.PATH && !env.PATH.includes(binDir)) {
       env.PATH = `${binDir}:${env.PATH}`
     }
@@ -194,13 +197,13 @@ export class RunManager extends EventEmitter {
     args.push('--append-system-prompt', CLUI_SYSTEM_HINT)
 
     if (DEBUG) {
-      log(`Starting run ${requestId}: ${this.claudeBinary} ${args.join(' ')}`)
+      log(`Starting run ${requestId}: ${this.cliBinary} ${args.join(' ')}`)
       log(`Prompt: ${options.prompt.substring(0, 200)}`)
     } else {
       log(`Starting run ${requestId}`)
     }
 
-    const child = spawn(this.claudeBinary, args, {
+    const child = spawn(this.cliBinary, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       cwd,
       env: this._getEnv(),

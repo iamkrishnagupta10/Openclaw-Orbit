@@ -1,10 +1,10 @@
 /**
- * Skill installer — ensures manifest skills are present in ~/.claude/skills/.
+ * Skill installer — ensures manifest skills are present in ~/.openclaw/skills/.
  *
  * Runs on app startup (non-blocking). Uses atomic install:
  *   tmp dir → validate → rename into place.
  *
- * Respects user-managed skills: if a skill dir exists without .clui-version,
+ * Respects user-managed skills: if a skill dir exists without .orbit-version,
  * it was placed there by the user and we don't touch it.
  */
 
@@ -18,8 +18,8 @@ import { SKILLS, type SkillEntry } from './manifest'
 /** Directory containing bundled skill sources (relative to main process __dirname) */
 const BUNDLED_SKILLS_DIR = join(__dirname, '../../skills')
 
-const SKILLS_DIR = join(homedir(), '.claude', 'skills')
-const VERSION_FILE = '.clui-version'
+const SKILLS_DIR = join(homedir(), '.openclaw', 'skills')
+const VERSION_FILE = '.orbit-version'
 
 export type SkillState = 'pending' | 'downloading' | 'validating' | 'installed' | 'failed' | 'skipped'
 
@@ -59,7 +59,7 @@ function writeVersionFile(skillDir: string, entry: SkillEntry): void {
     source: entry.source.type === 'github'
       ? `github:${entry.source.repo}@${entry.source.commitSha}`
       : 'bundled',
-    installedBy: 'clui',
+    installedBy: 'orbit',
     installedAt: new Date().toISOString(),
   }
   writeFileSync(join(skillDir, VERSION_FILE), JSON.stringify(meta, null, 2) + '\n')

@@ -35,13 +35,13 @@ type SetupPreset = {
 }
 
 const DEFAULT_MODEL_BY_AUTH_CHOICE: Partial<Record<NonNullable<GuidedSetupInput['local']>['authChoice'], string>> = {
-  apiKey: 'anthropic/claude-opus-4-6',
-  'anthropic-setup-token': 'anthropic/claude-opus-4-6',
-  'openai-api-key': 'openai/gpt-5.4',
-  'openrouter-api-key': 'openrouter/auto',
-  'gemini-api-key': 'google/gemini-3-pro-preview',
-  'ai-gateway-api-key': 'vercel-ai-gateway/anthropic/claude-opus-4.6',
-  'moonshot-api-key': 'moonshot/kimi-k2-0905-preview',
+  apiKey: 'anthropic/claude-sonnet-4-5',
+  'anthropic-setup-token': 'anthropic/claude-sonnet-4-5',
+  'openai-api-key': 'openai/gpt-5.2',
+  'openrouter-api-key': 'openrouter/anthropic/claude-sonnet-4.5',
+  'gemini-api-key': 'google/gemini-2.5-pro',
+  'ai-gateway-api-key': 'openai/gpt-5.2',
+  'moonshot-api-key': 'kimi-coding/kimi-k2-thinking',
 }
 
 const AUTH_LABELS: Partial<Record<NonNullable<GuidedSetupInput['local']>['authChoice'], string>> = {

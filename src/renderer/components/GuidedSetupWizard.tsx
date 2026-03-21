@@ -175,12 +175,12 @@ function getAuthTitle(authChoice: GuidedSetupAuthChoice): string {
 function recommendModel(persona: GuidedSetupPersona, models: ModelChoice[]): ModelChoice | null {
   if (models.length === 0) return null
   const priorities: Record<GuidedSetupPersona, string[]> = {
-    coder: ['gpt-5', 'claude', 'opus', 'sonnet', 'gemini'],
-    student: ['mini', 'flash', 'sonnet', 'gpt-4.1'],
+    coder: ['gpt-5', 'codex', 'sonnet', 'opus', 'claude', 'gemini'],
+    student: ['mini', 'flash', 'sonnet', 'haiku', 'nano'],
     researcher: ['opus', 'pro', 'gpt-5', 'claude', 'gemini'],
     operator: ['gpt-5', 'sonnet', 'claude', 'mini'],
-    creator: ['sonnet', 'gpt-4.1', 'gemini', 'claude'],
-    general: ['gpt', 'claude', 'gemini'],
+    creator: ['sonnet', 'pro', 'gemini', 'claude', 'gpt-5'],
+    general: ['sonnet', 'gpt-5', 'claude', 'gemini', 'pro'],
   }
 
   const ranked = priorities[persona]

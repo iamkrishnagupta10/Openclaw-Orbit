@@ -275,14 +275,14 @@ export interface PtyRunHandle {
 export class PtyRunManager extends EventEmitter {
   private activeRuns = new Map<string, PtyRunHandle>()
   private _finishedRuns = new Map<string, PtyRunHandle>()
-  private claudeBinary: string
+  private cliBinary: string
 
 
   constructor() {
     super()
-    this.claudeBinary = this._findClaudeBinary()
+    this.cliBinary = this._findCliBinary()
     this._ensureSpawnHelperExecutable()
-    log(`Claude binary: ${this.claudeBinary}`)
+    log(`OpenClaw binary: ${this.cliBinary}`)
   }
 
   /**
@@ -311,10 +311,13 @@ export class PtyRunManager extends EventEmitter {
     }
   }
 
-  private _findClaudeBinary(): string {
+  private _findCliBinary(): string {
     const candidates = [
-      '/usr/local/bin/claude',
+      '/opt/homebrew/bin/openclaw',
+      '/usr/local/bin/openclaw',
+      join(homedir(), '.npm-global/bin/openclaw'),
       '/opt/homebrew/bin/claude',
+      '/usr/local/bin/claude',
       join(homedir(), '.npm-global/bin/claude'),
     ]
 
@@ -326,21 +329,21 @@ export class PtyRunManager extends EventEmitter {
     }
 
     try {
-      return execSync('/bin/zsh -lc "whence -p claude"', { encoding: 'utf-8' }).trim()
+      return execSync('/bin/zsh -lc "whence -p openclaw"', { encoding: 'utf-8' }).trim()
     } catch {}
 
     try {
-      return execSync('/bin/bash -lc "which claude"', { encoding: 'utf-8' }).trim()
+      return execSync('/bin/zsh -lc "whence -p claude"', { encoding: 'utf-8' }).trim()
     } catch {}
 
-    return 'claude'
+    return 'openclaw'
   }
 
   private _getEnv(): NodeJS.ProcessEnv {
     const env = getShellEnv()
     delete env.CLAUDECODE
 
-    const binDir = this.claudeBinary.substring(0, this.claudeBinary.lastIndexOf('/'))
+    const binDir = this.cliBinary.substring(0, this.cliBinary.lastIndexOf('/'))
     if (env.PATH && !env.PATH.includes(binDir)) {
       env.PATH = `${binDir}:${env.PATH}`
     }
@@ -376,10 +379,10 @@ export class PtyRunManager extends EventEmitter {
     // Pass prompt as positional argument
     args.push(options.prompt)
 
-    log(`Starting PTY run ${requestId}: ${this.claudeBinary} ${args.join(' ')}`)
+    log(`Starting PTY run ${requestId}: ${this.cliBinary} ${args.join(' ')}`)
     log(`Prompt: ${options.prompt.substring(0, 200)}`)
 
-    const ptyProcess = pty.spawn(this.claudeBinary, args, {
+    const ptyProcess = pty.spawn(this.cliBinary, args, {
       name: 'xterm-256color',
       cols: 120,
       rows: 40,

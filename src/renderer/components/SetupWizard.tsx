@@ -86,12 +86,12 @@ const PERSONAS: PersonaCard[] = [
 ]
 
 const PROVIDERS: ProviderOption[] = [
-  { value: 'apiKey', label: 'Anthropic / Claude', hint: 'Choose this if your API key comes from Anthropic.', defaultModel: 'anthropic/claude-opus-4-6' },
-  { value: 'openai-api-key', label: 'OpenAI', hint: 'Choose this if you want Orbit to use OpenAI models.', defaultModel: 'openai/gpt-5.4' },
-  { value: 'openrouter-api-key', label: 'OpenRouter', hint: 'Choose this if you already use OpenRouter for model access.', defaultModel: 'openrouter/auto' },
-  { value: 'gemini-api-key', label: 'Google Gemini', hint: 'Choose this if you have a Gemini API key from Google.', defaultModel: 'google/gemini-3-pro-preview' },
-  { value: 'ai-gateway-api-key', label: 'Vercel AI Gateway', hint: 'Choose this if your team routes model access through Vercel.', defaultModel: 'vercel-ai-gateway/anthropic/claude-opus-4.6' },
-  { value: 'moonshot-api-key', label: 'Moonshot', hint: 'Choose this if you have a Moonshot API key.', defaultModel: 'moonshot/kimi-k2-0905-preview' },
+  { value: 'apiKey', label: 'Anthropic / Claude', hint: 'Choose this if your API key comes from Anthropic.', defaultModel: 'anthropic/claude-sonnet-4-5' },
+  { value: 'openai-api-key', label: 'OpenAI', hint: 'Choose this if you want Orbit to use OpenAI models.', defaultModel: 'openai/gpt-5.2' },
+  { value: 'openrouter-api-key', label: 'OpenRouter', hint: 'Choose this if you already use OpenRouter for model access.', defaultModel: 'openrouter/anthropic/claude-sonnet-4.5' },
+  { value: 'gemini-api-key', label: 'Google Gemini', hint: 'Choose this if you have a Gemini API key from Google.', defaultModel: 'google/gemini-2.5-pro' },
+  { value: 'ai-gateway-api-key', label: 'Vercel AI Gateway', hint: 'Choose this if your team routes model access through Vercel.', defaultModel: 'openai/gpt-5.2' },
+  { value: 'moonshot-api-key', label: 'Moonshot', hint: 'Choose this if you have a Moonshot API key.', defaultModel: 'kimi-coding/kimi-k2-thinking' },
 ]
 
 const PROVIDER_GUIDES: Partial<Record<GuidedSetupAuthChoice, ProviderGuide>> = {

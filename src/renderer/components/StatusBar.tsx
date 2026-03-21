@@ -31,7 +31,7 @@ function describeModel(label: string, id?: string | null): string {
   if (haystack.includes('opus') || haystack.includes('pro')) return 'Best quality'
   if (haystack.includes('sonnet')) return 'Balanced quality and speed'
   if (haystack.includes('mini') || haystack.includes('flash') || haystack.includes('fast')) return 'Fastest replies'
-  if (haystack.includes('gpt-5.4')) return 'Current OpenAI default'
+  if (haystack.includes('gpt-5')) return 'Current OpenAI flagship'
   return 'Ready to use'
 }
 

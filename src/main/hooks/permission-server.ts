@@ -54,8 +54,8 @@ const SAFE_BASH_COMMANDS = new Set([
   // Package info (read-only)
   'npm', 'yarn', 'pnpm', 'bun', 'cargo', 'pip', 'pip3', 'go', 'rustup',
   'node', 'python', 'python3', 'ruby', 'java', 'javac',
-  // Claude CLI (read-only subcommands)
-  'claude',
+  // OpenClaw CLI (read-only subcommands)
+  'openclaw', 'claude',
   // Disk / system info
   'df', 'du', 'free', 'top', 'htop', 'ps', 'uptime', 'lsof',
   'tree', 'realpath', 'dirname', 'basename',
@@ -74,9 +74,9 @@ const GIT_MUTATING_SUBCOMMANDS = new Set([
   'init', 'submodule', 'worktree', 'gc', 'prune', 'filter-branch',
 ])
 
-// Claude subcommands that mutate state
-const CLAUDE_MUTATING_SUBCOMMANDS = new Set([
-  'config', 'login', 'logout',
+// OpenClaw/CLI subcommands that mutate state
+const CLI_MUTATING_SUBCOMMANDS = new Set([
+  'config', 'login', 'logout', 'reset', 'uninstall',
 ])
 
 /** Check if a Bash command string is safe (read-only) */
@@ -109,14 +109,12 @@ function isSafeBashCommand(command: unknown): boolean {
       if (sub && GIT_MUTATING_SUBCOMMANDS.has(sub)) return false
     }
 
-    // Extra check for claude: only allow read-only subcommands
-    if (base === 'claude') {
+    // Extra check for openclaw/claude: only allow read-only subcommands
+    if (base === 'openclaw' || base === 'claude') {
       const subIdx = cmd.includes('=') ? 2 : 1
       const sub = parts[subIdx]
-      // claude mcp remove, claude config set, etc.
-      if (sub && CLAUDE_MUTATING_SUBCOMMANDS.has(sub)) return false
-      // claude mcp remove specifically
-      if (sub === 'mcp') {
+      if (sub && CLI_MUTATING_SUBCOMMANDS.has(sub)) return false
+      if (sub === 'mcp' || sub === 'plugins') {
         const mcpSub = parts[subIdx + 1]
         if (mcpSub && mcpSub !== 'list' && mcpSub !== 'get' && mcpSub !== '--help') return false
       }

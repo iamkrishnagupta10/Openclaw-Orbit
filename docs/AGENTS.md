@@ -1,6 +1,6 @@
 # Agent Guide — OpenClaw Orbit
 
-> This file is optimized for AI coding agents (Claude Code, Cursor, Copilot, etc.).
+> This file is optimized for AI coding agents (OpenClaw, Cursor, Copilot, etc.).
 > For human-readable docs see [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## What This Project Is

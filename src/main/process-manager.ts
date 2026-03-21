@@ -22,27 +22,28 @@ export interface RunHandle {
 }
 
 /**
- * Manages Claude Code subprocesses.
+ * Manages OpenClaw subprocesses.
  */
 export class ProcessManager extends EventEmitter {
   private activeRuns = new Map<string, RunHandle>()
-  private claudeBinary: string
+  private cliBinary: string
 
 
   constructor() {
     super()
-    // Find the real claude binary — Electron doesn't inherit shell aliases or full PATH
-    this.claudeBinary = this.findClaudeBinary()
-    log(`Claude binary: ${this.claudeBinary}`)
+    this.cliBinary = this.findCliBinary()
+    log(`OpenClaw binary: ${this.cliBinary}`)
   }
 
-  private findClaudeBinary(): string {
-    // Try common locations
+  private findCliBinary(): string {
+    // Try openclaw first, then claude as fallback
     const candidates = [
-      '/usr/local/bin/claude',
+      '/opt/homebrew/bin/openclaw',
+      '/usr/local/bin/openclaw',
+      join(homedir(), '.npm-global/bin/openclaw'),
       '/opt/homebrew/bin/claude',
+      '/usr/local/bin/claude',
       join(homedir(), '.npm-global/bin/claude'),
-      join(homedir(), '.nvm/versions/node', '**', 'bin/claude'),
     ]
 
     for (const c of candidates) {
@@ -54,17 +55,17 @@ export class ProcessManager extends EventEmitter {
 
     // Fallback: ask a login shell
     try {
-      const result = execSync('/bin/zsh -lc "whence -p claude"', { encoding: 'utf-8' }).trim()
+      const result = execSync('/bin/zsh -lc "whence -p openclaw"', { encoding: 'utf-8' }).trim()
       if (result) return result
     } catch {}
 
     try {
-      const result = execSync('/bin/bash -lc "which claude"', { encoding: 'utf-8' }).trim()
+      const result = execSync('/bin/zsh -lc "whence -p claude"', { encoding: 'utf-8' }).trim()
       if (result) return result
     } catch {}
 
     // Last resort
-    return 'claude'
+    return 'openclaw'
   }
 
   startRun(options: RunOptions): RunHandle {
@@ -100,7 +101,7 @@ export class ProcessManager extends EventEmitter {
       args.push('--system-prompt', options.systemPrompt)
     }
 
-    log(`Starting run ${runId}: ${this.claudeBinary} ${args.join(' ')}`)
+    log(`Starting run ${runId}: ${this.cliBinary} ${args.join(' ')}`)
     log(`Prompt: ${options.prompt.substring(0, 200)}`)
 
     // Build environment: use login shell PATH so Homebrew binaries are found
@@ -108,12 +109,12 @@ export class ProcessManager extends EventEmitter {
     delete env.CLAUDECODE
 
     // Ensure our binary's directory is in PATH
-    const binDir = this.claudeBinary.substring(0, this.claudeBinary.lastIndexOf('/'))
+    const binDir = this.cliBinary.substring(0, this.cliBinary.lastIndexOf('/'))
     if (env.PATH && !env.PATH.includes(binDir)) {
       env.PATH = `${binDir}:${env.PATH}`
     }
 
-    const child = spawn(this.claudeBinary, args, {
+    const child = spawn(this.cliBinary, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       cwd,
       env,
