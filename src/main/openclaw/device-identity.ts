@@ -2,6 +2,7 @@ import { app } from 'electron'
 import crypto from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
 
 export interface DeviceIdentity {
   deviceId: string
@@ -18,6 +19,42 @@ const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex')
 
 function resolveIdentityPath(): string {
   return join(app.getPath('userData'), 'openclaw-device-identity.json')
+}
+
+/**
+ * Try to load the device identity from the main OpenClaw desktop app.
+ * This ensures Orbit shares the same paired device as the OpenClaw app,
+ * so the gateway recognizes us without needing separate pairing.
+ */
+function tryLoadOpenClawAppIdentity(): DeviceIdentity | null {
+  // OpenClaw stores its identity at ~/Library/Application Support/OpenClaw/identity/device.json
+  const candidates = [
+    join(homedir(), 'Library', 'Application Support', 'OpenClaw', 'identity', 'device.json'),
+    join(homedir(), '.openclaw', 'identity', 'device.json'),
+    join(homedir(), '.config', 'openclaw', 'identity', 'device.json'),
+  ]
+
+  for (const candidate of candidates) {
+    try {
+      if (!existsSync(candidate)) continue
+      const parsed = JSON.parse(readFileSync(candidate, 'utf8')) as StoredIdentity
+      if (
+        parsed?.version === 1
+        && typeof parsed.deviceId === 'string'
+        && typeof parsed.publicKeyPem === 'string'
+        && typeof parsed.privateKeyPem === 'string'
+      ) {
+        return {
+          deviceId: parsed.deviceId,
+          publicKeyPem: parsed.publicKeyPem,
+          privateKeyPem: parsed.privateKeyPem,
+        }
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  return null
 }
 
 function ensureDir(filePath: string): void {
@@ -57,6 +94,8 @@ function generateIdentity(): DeviceIdentity {
 
 export function loadOrCreateDeviceIdentity(): DeviceIdentity {
   const filePath = resolveIdentityPath()
+
+  // 1. Try loading our own saved identity first
   try {
     if (existsSync(filePath)) {
       const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as StoredIdentity
@@ -70,23 +109,30 @@ export function loadOrCreateDeviceIdentity(): DeviceIdentity {
         if (deviceId !== parsed.deviceId) {
           const updated: StoredIdentity = { ...parsed, deviceId }
           writeFileSync(filePath, `${JSON.stringify(updated, null, 2)}\n`, { mode: 0o600 })
-          return {
-            deviceId,
-            publicKeyPem: parsed.publicKeyPem,
-            privateKeyPem: parsed.privateKeyPem,
-          }
+          return { deviceId, publicKeyPem: parsed.publicKeyPem, privateKeyPem: parsed.privateKeyPem }
         }
-        return {
-          deviceId: parsed.deviceId,
-          publicKeyPem: parsed.publicKeyPem,
-          privateKeyPem: parsed.privateKeyPem,
-        }
+        return { deviceId: parsed.deviceId, publicKeyPem: parsed.publicKeyPem, privateKeyPem: parsed.privateKeyPem }
       }
     }
   } catch {
     // fall through
   }
 
+  // 2. Try sharing the OpenClaw desktop app's already-paired identity
+  //    This avoids requiring a separate device pairing step for Orbit.
+  const shared = tryLoadOpenClawAppIdentity()
+  if (shared) {
+    ensureDir(filePath)
+    const payload: StoredIdentity = {
+      version: 1,
+      createdAtMs: Date.now(),
+      ...shared,
+    }
+    writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 })
+    return shared
+  }
+
+  // 3. Generate a brand-new identity (will need gateway pairing)
   const identity = generateIdentity()
   ensureDir(filePath)
   const payload: StoredIdentity = {

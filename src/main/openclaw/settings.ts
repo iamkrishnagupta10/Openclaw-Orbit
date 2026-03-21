@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
+import { homedir } from 'os'
 import type { BackendMode, GatewayConnectionSettings } from '../../shared/types'
 
 type StoredSettings = {
@@ -115,7 +116,31 @@ export function clearSessionPassword(): void {
 }
 
 export function getStoredDeviceToken(): string | undefined {
-  return decryptToken(readStored()?.encryptedDeviceToken)
+  // Try our own stored token first
+  const own = decryptToken(readStored()?.encryptedDeviceToken)
+  if (own) return own
+
+  // Fall back to the OpenClaw desktop app's device-auth token
+  // so Orbit can authenticate with the gateway using the same pairing
+  const candidates = [
+    join(homedir(), 'Library', 'Application Support', 'OpenClaw', 'identity', 'device-auth.json'),
+    join(homedir(), '.openclaw', 'identity', 'device-auth.json'),
+  ]
+  for (const path of candidates) {
+    try {
+      if (!existsSync(path)) continue
+      const parsed = JSON.parse(readFileSync(path, 'utf8')) as {
+        version?: number
+        tokens?: Record<string, { token?: string }>
+      }
+      if (parsed?.version === 1 && parsed.tokens?.operator?.token) {
+        return parsed.tokens.operator.token
+      }
+    } catch {
+      // try next
+    }
+  }
+  return undefined
 }
 
 export function saveStoredDeviceIdentity(deviceId: string, deviceToken?: string): void {
