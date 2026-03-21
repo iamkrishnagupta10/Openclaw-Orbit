@@ -469,14 +469,16 @@ export const useSessionStore = create<State>((set, get) => ({
     const installId = plugin.installId || plugin.install?.[0]?.id || ''
     const missingBins = plugin.install?.[0]?.bins || []
 
-    // If there are missing binary dependencies, install them first
+    // Route through the right install path
     let result: { ok: boolean; error?: string }
     if (missingBins.length > 0) {
-      result = await window.openclawUI.installPlugin(plugin.name, installId)
+      // Install missing binary dependencies first, then enable the skill
+      result = await window.openclawUI.installPlugin(plugin.name, installId, missingBins)
     } else if (plugin.id?.startsWith('openclaw-plugin:')) {
-      // Enable a disabled plugin
+      // Enable/install a plugin via CLI
       result = await window.openclawUI.installPlugin(plugin.id, '')
     } else {
+      // Install a skill (gateway first, CLI fallback)
       result = await window.openclawUI.installSkill(plugin.name, installId)
     }
 

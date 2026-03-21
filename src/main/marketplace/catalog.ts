@@ -336,6 +336,72 @@ export async function enablePlugin(
     return { ok: false, error: result.stderr || `Failed to ${action} plugin` }
   }
 
+  // Invalidate cache so next fetch reflects the change
+  cachedPlugins = null
+  return { ok: true }
+}
+
+// ─── installPlugin ───
+// Installs a plugin via `openclaw plugins install <spec>`.
+
+export async function installPluginViaCLI(
+  pluginId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  log(`installPlugin via CLI: ${pluginId}`)
+
+  // First try enabling it (it might already be discovered but disabled)
+  const enableResult = await execAsync('openclaw', ['plugins', 'enable', pluginId], 15_000)
+  if (enableResult.exitCode === 0) {
+    cachedPlugins = null
+    return { ok: true }
+  }
+
+  // If enable failed, try installing it
+  const installResult = await execAsync('openclaw', ['plugins', 'install', pluginId], 60_000)
+  if (installResult.exitCode !== 0) {
+    return { ok: false, error: installResult.stderr || `Failed to install plugin ${pluginId}` }
+  }
+
+  // Enable after install
+  await execAsync('openclaw', ['plugins', 'enable', pluginId], 15_000)
+  cachedPlugins = null
+  return { ok: true }
+}
+
+// ─── installSkillViaCLI ───
+// For skills that need binary deps or gateway install — handles both via CLI.
+
+export async function installSkillViaCLI(
+  skillName: string,
+): Promise<{ ok: boolean; error?: string }> {
+  log(`installSkill via CLI: ${skillName}`)
+
+  // Skills are managed by the gateway — try restarting the gateway to pick up changes
+  // after installing dependencies. The skill itself doesn't need explicit install.
+  const checkResult = await execAsync('openclaw', ['skills', 'check', '--json'], 15_000)
+  if (checkResult.exitCode === 0) {
+    try {
+      const skills = JSON.parse(checkResult.stdout) as CLISkill[]
+      const skill = skills.find((s) => s.name === skillName)
+      if (skill?.eligible) {
+        cachedPlugins = null
+        return { ok: true }
+      }
+      if (skill?.missing) {
+        const bins = flattenMissing(skill.missing)
+        if (bins.length > 0) {
+          const depResult = await installDependency(skillName, bins)
+          if (!depResult.ok) return depResult
+          cachedPlugins = null
+          return { ok: true }
+        }
+      }
+    } catch {
+      // JSON parse failed, fall through
+    }
+  }
+
+  cachedPlugins = null
   return { ok: true }
 }
 

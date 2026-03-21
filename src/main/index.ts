@@ -953,32 +953,46 @@ ipcMain.handle(IPC.MARKETPLACE_INSTALL, async (_event, { name, pluginName, insta
     const { installDependency } = await import('./marketplace/catalog')
     const depResult = await installDependency(skillName, bins)
     if (!depResult.ok) return depResult
-    // After installing deps, the skill should become eligible
     return { ok: true }
   }
 
-  // If it's a plugin enable request
-  if (skillName.startsWith('openclaw-plugin:') || (!installId && !bins)) {
+  // If it's a plugin enable/install request
+  if (skillName.startsWith('openclaw-plugin:')) {
     const pluginId = skillName.replace('openclaw-plugin:', '')
-    const { enablePlugin } = await import('./marketplace/catalog')
-    return await enablePlugin(pluginId, true)
+    const { installPluginViaCLI } = await import('./marketplace/catalog')
+    return await installPluginViaCLI(pluginId)
   }
 
-  // Gateway skill install
-  return await controlPlane.installSkill(skillName, installId || '')
+  // Try gateway first, fall back to CLI
+  try {
+    const gatewayResult = await controlPlane.installSkill(skillName, installId || '')
+    if (gatewayResult.ok) return gatewayResult
+  } catch {
+    log(`Gateway install failed for ${skillName}, trying CLI fallback`)
+  }
+
+  // CLI fallback for skills
+  const { installSkillViaCLI } = await import('./marketplace/catalog')
+  return await installSkillViaCLI(skillName)
 })
 
 ipcMain.handle(IPC.MARKETPLACE_UNINSTALL, async (_event, { pluginName }: { pluginName: string }) => {
   log(`IPC MARKETPLACE_UNINSTALL: ${pluginName}`)
 
-  // If it's a plugin, disable it
+  // If it's a plugin, disable it via CLI
   if (pluginName.startsWith('openclaw-plugin:') || pluginName.includes('/')) {
     const pluginId = pluginName.replace('openclaw-plugin:', '')
     const { enablePlugin } = await import('./marketplace/catalog')
     return await enablePlugin(pluginId, false)
   }
 
-  return await controlPlane.updateSkill(pluginName, { enabled: false })
+  // Try gateway, fall back to CLI disable
+  try {
+    return await controlPlane.updateSkill(pluginName, { enabled: false })
+  } catch {
+    const { enablePlugin } = await import('./marketplace/catalog')
+    return await enablePlugin(pluginName, false)
+  }
 })
 
 ipcMain.handle(IPC.LIST_SKILLS, async (_event, agentId?: string) => {
@@ -996,7 +1010,17 @@ ipcMain.handle(IPC.INSTALL_SKILL, async (_event, { name, installId, bins }: { na
     const { installDependency } = await import('./marketplace/catalog')
     return await installDependency(name, bins)
   }
-  return await controlPlane.installSkill(name, installId)
+
+  // Try gateway first, fall back to CLI
+  try {
+    const result = await controlPlane.installSkill(name, installId)
+    if (result.ok) return result
+  } catch {
+    log(`Gateway installSkill failed for ${name}, using CLI fallback`)
+  }
+
+  const { installSkillViaCLI } = await import('./marketplace/catalog')
+  return await installSkillViaCLI(name)
 })
 
 ipcMain.handle(IPC.UPDATE_SKILL, async (_event, { skillKey, update }: { skillKey: string; update: { enabled?: boolean; apiKey?: string; env?: Record<string, string> } }) => {

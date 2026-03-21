@@ -52,7 +52,7 @@ export interface OpenClawUIAPI {
   startGuidedSetup(input: GuidedSetupInput): Promise<GuidedSetupResult>
   fetchMarketplace(forceRefresh?: boolean): Promise<{ plugins: SkillStatusEntry[]; error: string | null }>
   listInstalledPlugins(): Promise<string[]>
-  installPlugin(name: string, installId: string): Promise<{ ok: boolean; error?: string }>
+  installPlugin(name: string, installId: string, bins?: string[]): Promise<{ ok: boolean; error?: string }>
   uninstallPlugin(skillKey: string): Promise<{ ok: boolean; error?: string }>
   setPermissionMode(mode: string): void
   getTheme(): Promise<{ isDark: boolean }>
@@ -106,7 +106,7 @@ const api: OpenClawUIAPI = {
   startGuidedSetup: (input) => ipcRenderer.invoke(IPC.START_GUIDED_SETUP, { input }),
   fetchMarketplace: (forceRefresh) => ipcRenderer.invoke(IPC.MARKETPLACE_FETCH, { forceRefresh }),
   listInstalledPlugins: () => ipcRenderer.invoke(IPC.MARKETPLACE_INSTALLED),
-  installPlugin: (name, installId) => ipcRenderer.invoke(IPC.MARKETPLACE_INSTALL, { name, installId }),
+  installPlugin: (name, installId, bins) => ipcRenderer.invoke(IPC.MARKETPLACE_INSTALL, { name, installId, bins }),
   uninstallPlugin: (skillKey) => ipcRenderer.invoke(IPC.MARKETPLACE_UNINSTALL, { pluginName: skillKey }),
   setPermissionMode: (mode) => ipcRenderer.send(IPC.SET_PERMISSION_MODE, mode),
   getTheme: () => ipcRenderer.invoke(IPC.GET_THEME),
